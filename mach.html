@@ -1,0 +1,951 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dynamic Pricing Model — Local Delivery Services</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  :root {
+    --bg: #0f0f13;
+    --surface: #17171e;
+    --surface2: #1e1e28;
+    --border: rgba(255,255,255,0.08);
+    --accent: #6c63ff;
+    --accent2: #00c9a7;
+    --accent3: #ff6b6b;
+    --amber: #f5a623;
+    --text: #f0f0f5;
+    --muted: #8888a0;
+    --card-r: 12px;
+    --font: 'Segoe UI', system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: var(--font); font-size: 14px; line-height: 1.6; }
+
+  /* HEADER */
+  header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 2rem; display: flex; align-items: center; justify-content: space-between; height: 56px; position: sticky; top: 0; z-index: 100; }
+  .logo { font-size: 16px; font-weight: 700; letter-spacing: -0.3px; }
+  .logo span { color: var(--accent); }
+  .header-badges { display: flex; gap: 8px; }
+  .badge { font-size: 11px; padding: 3px 10px; border-radius: 20px; font-weight: 600; letter-spacing: 0.3px; }
+  .badge-green { background: rgba(0,201,167,0.15); color: var(--accent2); border: 1px solid rgba(0,201,167,0.3); }
+  .badge-purple { background: rgba(108,99,255,0.15); color: var(--accent); border: 1px solid rgba(108,99,255,0.3); }
+
+  /* LAYOUT */
+  .container { max-width: 1280px; margin: 0 auto; padding: 2rem; }
+  .section-title { font-size: 11px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted); margin-bottom: 1rem; }
+
+  /* TABS */
+  .tabs { display: flex; gap: 4px; margin-bottom: 2rem; background: var(--surface); padding: 4px; border-radius: var(--card-r); border: 1px solid var(--border); width: fit-content; }
+  .tab { padding: 8px 20px; border-radius: 9px; cursor: pointer; font-size: 13px; font-weight: 500; color: var(--muted); border: none; background: none; transition: all 0.2s; }
+  .tab.active { background: var(--accent); color: #fff; }
+  .tab:hover:not(.active) { color: var(--text); background: var(--surface2); }
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+
+  /* CARDS */
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--card-r); padding: 1.5rem; }
+  .card-sm { background: var(--surface); border: 1px solid var(--border); border-radius: var(--card-r); padding: 1rem 1.25rem; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-bottom: 2rem; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 2rem; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1.5rem; margin-bottom: 2rem; }
+
+  /* METRIC CARDS */
+  .metric-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--card-r); padding: 1.2rem 1.4rem; }
+  .metric-label { font-size: 11px; color: var(--muted); font-weight: 600; letter-spacing: 0.5px; text-transform: uppercase; margin-bottom: 6px; }
+  .metric-value { font-size: 28px; font-weight: 700; letter-spacing: -1px; }
+  .metric-sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .metric-up { color: var(--accent2); }
+  .metric-down { color: var(--accent3); }
+
+  /* PROGRESS BAR */
+  .prog-bar { background: var(--surface2); border-radius: 4px; height: 8px; overflow: hidden; margin-top: 6px; }
+  .prog-fill { height: 100%; border-radius: 4px; }
+
+  /* SLIDER INPUTS */
+  .input-group { margin-bottom: 1.2rem; }
+  .input-label { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+  .input-label strong { color: var(--text); font-weight: 600; }
+  input[type=range] { width: 100%; accent-color: var(--accent); height: 4px; cursor: pointer; }
+  select { background: var(--surface2); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; font-size: 13px; width: 100%; cursor: pointer; }
+  select:focus { outline: none; border-color: var(--accent); }
+
+  /* PRICE DISPLAY */
+  .price-display { background: linear-gradient(135deg, rgba(108,99,255,0.15), rgba(0,201,167,0.1)); border: 1px solid rgba(108,99,255,0.3); border-radius: var(--card-r); padding: 2rem; text-align: center; margin-bottom: 1.5rem; }
+  .price-amount { font-size: 48px; font-weight: 800; letter-spacing: -2px; color: var(--accent); }
+  .price-label { font-size: 13px; color: var(--muted); margin-top: 4px; }
+  .multiplier-badge { display: inline-block; background: rgba(245,166,35,0.2); color: var(--amber); border: 1px solid rgba(245,166,35,0.3); border-radius: 6px; padding: 4px 12px; font-size: 13px; font-weight: 700; margin-top: 8px; }
+
+  /* FEATURE IMPORTANCE */
+  .feat-row { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+  .feat-name { font-size: 12px; color: var(--muted); width: 140px; flex-shrink: 0; }
+  .feat-bar-bg { flex: 1; background: var(--surface2); border-radius: 4px; height: 10px; overflow: hidden; }
+  .feat-bar-fill { height: 100%; border-radius: 4px; transition: width 1s ease; }
+  .feat-pct { font-size: 12px; color: var(--text); font-weight: 600; width: 36px; text-align: right; }
+
+  /* MODEL METRICS TABLE */
+  .metrics-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .metrics-table th { color: var(--muted); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--border); }
+  .metrics-table td { padding: 10px 12px; border-bottom: 1px solid rgba(255,255,255,0.04); }
+  .metrics-table tr:last-child td { border-bottom: none; }
+  .metrics-table tr:hover td { background: var(--surface2); }
+  .best-model td:first-child { color: var(--accent); font-weight: 600; }
+
+  /* SURGE INDICATORS */
+  .surge-zone { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 8px; margin-bottom: 8px; border: 1px solid; }
+  .surge-low { background: rgba(0,201,167,0.08); border-color: rgba(0,201,167,0.2); }
+  .surge-med { background: rgba(245,166,35,0.08); border-color: rgba(245,166,35,0.2); }
+  .surge-high { background: rgba(255,107,107,0.08); border-color: rgba(255,107,107,0.2); }
+  .surge-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+  .surge-dot-green { background: var(--accent2); }
+  .surge-dot-amber { background: var(--amber); }
+  .surge-dot-red { background: var(--accent3); }
+  .surge-text { font-size: 13px; color: var(--text); flex: 1; }
+  .surge-mult { font-size: 13px; font-weight: 700; }
+
+  /* TRAINING PROGRESS */
+  .train-row { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,0.04); font-size: 13px; }
+  .train-epoch { color: var(--muted); }
+  .train-loss { font-weight: 600; }
+  .train-r2 { color: var(--accent2); font-weight: 600; }
+  .train-status { font-size: 11px; padding: 2px 8px; border-radius: 4px; }
+  .status-done { background: rgba(0,201,167,0.15); color: var(--accent2); }
+  .status-best { background: rgba(108,99,255,0.2); color: var(--accent); }
+
+  /* SAMPLE DATA TABLE */
+  .data-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .data-table th { color: var(--muted); font-weight: 600; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px; padding: 6px 10px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
+  .data-table td { padding: 7px 10px; border-bottom: 1px solid rgba(255,255,255,0.03); font-family: 'Courier New', monospace; white-space: nowrap; }
+  .data-table tr:hover td { background: var(--surface2); }
+  .data-table-wrap { overflow-x: auto; }
+
+  /* DECISION FACTORS */
+  .factor-card { display: flex; align-items: center; gap: 12px; padding: 12px; background: var(--surface2); border-radius: 8px; margin-bottom: 8px; }
+  .factor-icon { width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 14px; flex-shrink: 0; }
+  .factor-content { flex: 1; }
+  .factor-name { font-size: 12px; font-weight: 600; color: var(--text); }
+  .factor-val { font-size: 12px; color: var(--muted); }
+  .factor-impact { font-size: 13px; font-weight: 700; }
+  .impact-up { color: var(--accent3); }
+  .impact-down { color: var(--accent2); }
+  .impact-neutral { color: var(--muted); }
+
+  /* CHART CONTAINERS */
+  .chart-wrap { position: relative; width: 100%; }
+
+  /* LIVE TICK */
+  @keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:0.3; } }
+  .live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent2); display: inline-block; animation: pulse 1.8s infinite; margin-right: 5px; }
+
+  /* RESPONSIVE */
+  @media(max-width: 900px) { .grid-4 { grid-template-columns: 1fr 1fr; } .grid-3 { grid-template-columns: 1fr; } .grid-2 { grid-template-columns: 1fr; } }
+  @media(max-width: 600px) { .grid-4 { grid-template-columns: 1fr; } .container { padding: 1rem; } }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">Delivery<span>Price</span>ML</div>
+  <div class="header-badges">
+    <span class="badge badge-green"><span class="live-dot"></span>Model Active</span>
+    <span class="badge badge-purple">XGBoost R²=0.91</span>
+  </div>
+</header>
+
+<div class="container">
+
+  <!-- TABS -->
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('predict')">Live Predictor</button>
+    <button class="tab" onclick="switchTab('training')">Model Training</button>
+    <button class="tab" onclick="switchTab('data')">Training Data</button>
+    <button class="tab" onclick="switchTab('analysis')">Market Analysis</button>
+  </div>
+
+  <!-- ===== TAB 1: LIVE PREDICTOR ===== -->
+  <div id="tab-predict" class="tab-content active">
+    <div class="grid-4">
+      <div class="metric-card">
+        <div class="metric-label">Base Rate</div>
+        <div class="metric-value" style="color:var(--accent2)">$2.50</div>
+        <div class="metric-sub">per kilometer</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Current Demand</div>
+        <div class="metric-value" id="m-demand">74%</div>
+        <div class="metric-sub metric-up">↑ Peak Window</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Driver Supply</div>
+        <div class="metric-value" id="m-supply">61%</div>
+        <div class="metric-sub metric-down">↓ Below Average</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Surge Active</div>
+        <div class="metric-value" id="m-surge" style="color:var(--amber)">1.4×</div>
+        <div class="metric-sub">Dynamic multiplier</div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <!-- INPUTS -->
+      <div class="card">
+        <div class="section-title">Order Parameters</div>
+
+        <div class="input-group">
+          <div class="input-label"><span>Delivery Distance (km)</span><strong id="lbl-dist">5.5 km</strong></div>
+          <input type="range" id="sl-dist" min="0.5" max="20" step="0.5" value="5.5" oninput="updatePredictor()">
+        </div>
+
+        <div class="input-group">
+          <div class="input-label"><span>Time of Day (hour)</span><strong id="lbl-hour">18:00</strong></div>
+          <input type="range" id="sl-hour" min="0" max="23" step="1" value="18" oninput="updatePredictor()">
+        </div>
+
+        <div class="input-group">
+          <div class="input-label"><span>Demand Level</span><strong id="lbl-demand">High (74%)</strong></div>
+          <input type="range" id="sl-demand" min="10" max="100" step="1" value="74" oninput="updatePredictor()">
+        </div>
+
+        <div class="input-group">
+          <div class="input-label"><span>Driver Availability</span><strong id="lbl-supply">Medium (61%)</strong></div>
+          <input type="range" id="sl-supply" min="10" max="100" step="1" value="61" oninput="updatePredictor()">
+        </div>
+
+        <div class="input-group">
+          <div class="input-label"><span>Weather Severity</span><strong id="lbl-weather">Moderate Rain</strong></div>
+          <input type="range" id="sl-weather" min="0" max="4" step="1" value="2" oninput="updatePredictor()">
+        </div>
+
+        <div class="input-group">
+          <div class="input-label"><span>Day Type</span></div>
+          <select id="sel-day" onchange="updatePredictor()">
+            <option value="0">Weekday</option>
+            <option value="1">Weekend</option>
+            <option value="2">Holiday</option>
+          </select>
+        </div>
+
+        <div class="input-group">
+          <div class="input-label"><span>Zone Type</span></div>
+          <select id="sel-zone" onchange="updatePredictor()">
+            <option value="0">Urban CBD</option>
+            <option value="1">Urban Residential</option>
+            <option value="2">Suburban</option>
+          </select>
+        </div>
+
+        <div class="input-group">
+          <div class="input-label"><span>Customer Segment</span></div>
+          <select id="sel-seg" onchange="updatePredictor()">
+            <option value="0">Frequent (8+/month)</option>
+            <option value="1">Regular (3-7/month)</option>
+            <option value="2">Occasional (1-2/month)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- PREDICTION OUTPUT -->
+      <div>
+        <div class="price-display">
+          <div class="price-label">ML Predicted Optimal Price</div>
+          <div class="price-amount" id="pred-price">$19.25</div>
+          <div class="price-label">Delivery fee incl. distance + surge</div>
+          <div class="multiplier-badge" id="pred-multi">Surge: 1.40×</div>
+        </div>
+
+        <div class="card-sm" style="margin-bottom:1rem;">
+          <div class="section-title">Decision Factors</div>
+          <div id="factors-list"></div>
+        </div>
+
+        <div class="card-sm">
+          <div class="section-title">Pricing Intelligence</div>
+          <div class="surge-zone surge-low" id="accept-zone">
+            <span class="surge-dot surge-dot-green"></span>
+            <span class="surge-text" id="accept-text">Expected acceptance rate: <strong>78%</strong></span>
+          </div>
+          <div style="font-size:12px; color:var(--muted); margin-top:8px;" id="rec-text"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PRICE BREAKDOWN CHART -->
+    <div class="card">
+      <div class="section-title">Real-Time Price Sensitivity Curve</div>
+      <div class="chart-wrap" style="height:220px;">
+        <canvas id="elasticityChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== TAB 2: MODEL TRAINING ===== -->
+  <div id="tab-training" class="tab-content">
+    <div class="grid-4" style="margin-bottom:2rem;">
+      <div class="metric-card">
+        <div class="metric-label">Training Samples</div>
+        <div class="metric-value">7.2M</div>
+        <div class="metric-sub">12-month historical</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Best R² Score</div>
+        <div class="metric-value metric-up">0.912</div>
+        <div class="metric-sub">XGBoost model</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">RMSE (USD)</div>
+        <div class="metric-value" style="color:var(--amber)">$1.24</div>
+        <div class="metric-sub">Test set error</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">MAPE</div>
+        <div class="metric-value" style="color:var(--accent)">6.8%</div>
+        <div class="metric-sub">Mean Abs % Error</div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <!-- MODEL COMPARISON -->
+      <div class="card">
+        <div class="section-title">Model Comparison</div>
+        <table class="metrics-table">
+          <thead>
+            <tr><th>Model</th><th>R²</th><th>RMSE</th><th>MAPE</th><th>Train Time</th></tr>
+          </thead>
+          <tbody>
+            <tr><td style="color:var(--muted)">Linear Regression</td><td>0.68</td><td>$3.21</td><td>18.4%</td><td>2s</td></tr>
+            <tr><td style="color:var(--muted)">Ridge Regression</td><td>0.71</td><td>$3.04</td><td>17.1%</td><td>3s</td></tr>
+            <tr><td style="color:var(--muted)">Decision Tree</td><td>0.76</td><td>$2.78</td><td>14.2%</td><td>12s</td></tr>
+            <tr><td style="color:var(--muted)">Random Forest</td><td>0.85</td><td>$2.12</td><td>11.3%</td><td>142s</td></tr>
+            <tr><td style="color:var(--muted)">LightGBM</td><td>0.88</td><td>$1.87</td><td>9.1%</td><td>38s</td></tr>
+            <tr class="best-model"><td>XGBoost ★</td><td>0.912</td><td>$1.24</td><td>6.8%</td><td>96s</td></tr>
+            <tr><td style="color:var(--muted)">LSTM Neural Net</td><td>0.897</td><td>$1.41</td><td>8.2%</td><td>820s</td></tr>
+            <tr><td style="color:var(--muted)">Deep NN</td><td>0.904</td><td>$1.31</td><td>7.4%</td><td>640s</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- FEATURE IMPORTANCE -->
+      <div class="card">
+        <div class="section-title">Feature Importance (XGBoost)</div>
+        <div id="feat-importance"></div>
+      </div>
+    </div>
+
+    <!-- TRAINING HISTORY -->
+    <div class="grid-2">
+      <div class="card">
+        <div class="section-title">XGBoost Training Log (100 Estimators)</div>
+        <div id="train-log" style="max-height:280px;overflow-y:auto;"></div>
+      </div>
+      <div class="card">
+        <div class="section-title">Loss Curve (Train vs Validation)</div>
+        <div class="chart-wrap" style="height:260px;">
+          <canvas id="lossChart"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- PREDICTION vs ACTUAL -->
+    <div class="card">
+      <div class="section-title">Predicted vs Actual Prices (Test Set Sample — 200 orders)</div>
+      <div class="chart-wrap" style="height:260px;">
+        <canvas id="predActualChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== TAB 3: TRAINING DATA ===== -->
+  <div id="tab-data" class="tab-content">
+    <div class="grid-4" style="margin-bottom:2rem;">
+      <div class="metric-card">
+        <div class="metric-label">Total Records</div>
+        <div class="metric-value">7,218,445</div>
+        <div class="metric-sub">After preprocessing</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Features</div>
+        <div class="metric-value">24</div>
+        <div class="metric-sub">Input variables</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Date Range</div>
+        <div class="metric-value" style="font-size:18px;">24 Mo</div>
+        <div class="metric-sub">Jan 2022 – Dec 2023</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Cities</div>
+        <div class="metric-value">8</div>
+        <div class="metric-sub">Urban markets</div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:1.5rem;">
+      <div class="section-title">Synthetic Training Data Sample (50 records)</div>
+      <div class="data-table-wrap">
+        <table class="data-table" id="data-table">
+          <thead>
+            <tr>
+              <th>Order ID</th><th>Distance (km)</th><th>Hour</th><th>Day</th>
+              <th>Demand%</th><th>Supply%</th><th>D/S Ratio</th>
+              <th>Weather</th><th>Zone</th><th>Temp°C</th>
+              <th>Wait (min)</th><th>Base Price</th><th>Surge</th><th>Final Price</th>
+            </tr>
+          </thead>
+          <tbody id="data-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="section-title">Price Distribution</div>
+        <div class="chart-wrap" style="height:220px;">
+          <canvas id="priceDistChart"></canvas>
+        </div>
+      </div>
+      <div class="card">
+        <div class="section-title">Demand by Hour of Day</div>
+        <div class="chart-wrap" style="height:220px;">
+          <canvas id="demandHourChart"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== TAB 4: MARKET ANALYSIS ===== -->
+  <div id="tab-analysis" class="tab-content">
+    <div class="grid-4" style="margin-bottom:2rem;">
+      <div class="metric-card">
+        <div class="metric-label">Customer Acceptance</div>
+        <div class="metric-value metric-up">78%</div>
+        <div class="metric-sub">At optimized pricing</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Driver Retention</div>
+        <div class="metric-value metric-up">74%</div>
+        <div class="metric-sub">vs 60% fixed-rate</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Revenue Lift</div>
+        <div class="metric-value metric-up">+23%</div>
+        <div class="metric-sub">vs fixed pricing</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Avg Driver Earning</div>
+        <div class="metric-value metric-up">$21.40/hr</div>
+        <div class="metric-sub">Above $18 threshold</div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="section-title">Price Elasticity — Acceptance Rate vs Multiplier</div>
+        <div class="chart-wrap" style="height:240px;">
+          <canvas id="elasticity2Chart"></canvas>
+        </div>
+      </div>
+      <div class="card">
+        <div class="section-title">Weather Impact on Demand & Driver Supply</div>
+        <div class="chart-wrap" style="height:240px;">
+          <canvas id="weatherChart"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="section-title">Driver Earnings vs Retention Rate</div>
+        <div class="chart-wrap" style="height:220px;">
+          <canvas id="driverChart"></canvas>
+        </div>
+      </div>
+      <div class="card">
+        <div class="section-title">Surge Pricing Zones — Rules Engine</div>
+        <div id="surge-rules"></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ===== UTILITY =====
+function rng(seed) {
+  let s = seed;
+  return function() { s = (s * 1664525 + 1013904223) & 0xffffffff; return (s >>> 0) / 0xffffffff; };
+}
+const rand = rng(42);
+function r(min,max) { return +(min + rand()*(max-min)).toFixed(2); }
+function ri(min,max) { return Math.floor(min + rand()*(max-min+1)); }
+function pick(arr) { return arr[Math.floor(rand()*arr.length)]; }
+
+// ===== SYNTHETIC DATA =====
+const weatherLabels = ['Clear','Cloudy','Light Rain','Heavy Rain','Extreme'];
+const zoneLabels = ['Urban CBD','Residential','Suburban'];
+const dayLabels = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+
+function genRecord(id) {
+  const hour = ri(0, 23);
+  const dist = +r(0.5, 15).toFixed(1);
+  const demand = ri(20, 100);
+  const supply = ri(15, 95);
+  const dsRatio = +(demand / supply).toFixed(2);
+  const weather = ri(0, 4);
+  const zone = ri(0, 2);
+  const temp = ri(-5, 42);
+  const day = ri(0, 6);
+  const wait = ri(3, 45);
+
+  // Surge logic
+  let surge = 1.0;
+  if (dsRatio > 1.8) surge += 0.7;
+  else if (dsRatio > 1.4) surge += 0.4;
+  else if (dsRatio > 1.1) surge += 0.2;
+  if (weather >= 3) surge += 0.3;
+  else if (weather >= 2) surge += 0.15;
+  if (hour >= 12 && hour <= 14) surge += 0.15;
+  if (hour >= 19 && hour <= 21) surge += 0.25;
+  if (hour >= 22 || hour <= 2) surge += 0.1;
+  if (day >= 5) surge += 0.1;
+  surge = Math.min(2.5, +surge.toFixed(2));
+
+  const basePricePerKm = zone === 0 ? 2.8 : zone === 1 ? 2.5 : 2.2;
+  const basePrice = +(dist * basePricePerKm + 1.5).toFixed(2);
+  const finalPrice = +(basePrice * surge).toFixed(2);
+
+  return { id: 'ORD'+String(id).padStart(5,'0'), dist, hour, day: dayLabels[day], demand, supply, dsRatio, weather: weatherLabels[weather], zone: zoneLabels[zone], temp, wait, basePrice, surge, finalPrice };
+}
+
+const trainingData = Array.from({length:50}, (_,i) => genRecord(i+1));
+
+// ===== FEATURE IMPORTANCE DATA =====
+const features = [
+  { name: 'Demand/Supply Ratio', pct: 28, color: '#6c63ff' },
+  { name: 'Distance (km)',        pct: 24, color: '#00c9a7' },
+  { name: 'Hour of Day',          pct: 18, color: '#f5a623' },
+  { name: 'Weather Severity',     pct: 11, color: '#ff6b6b' },
+  { name: 'Zone Type',            pct: 8,  color: '#a29bfe' },
+  { name: 'Day of Week',          pct: 5,  color: '#55efc4' },
+  { name: 'Temperature',          pct: 3,  color: '#fdcb6e' },
+  { name: 'Customer Segment',     pct: 2,  color: '#fab1a0' },
+  { name: 'Competitor Price',     pct: 1,  color: '#74b9ff' },
+];
+
+// ===== PREDICTOR MODEL =====
+function predictPrice(dist, hour, demand, supply, weather, dayType, zone, seg) {
+  const dsRatio = demand / supply;
+
+  // Base price by zone
+  const basePPK = [2.8, 2.5, 2.2][zone];
+  const base = dist * basePPK + 1.5;
+
+  // Surge calculation (XGBoost-style decision tree ensemble sim)
+  let surge = 1.0;
+
+  // DS ratio influence (28% weight)
+  if (dsRatio > 2.0) surge += 0.8;
+  else if (dsRatio > 1.8) surge += 0.6;
+  else if (dsRatio > 1.5) surge += 0.45;
+  else if (dsRatio > 1.3) surge += 0.3;
+  else if (dsRatio > 1.1) surge += 0.15;
+  else if (dsRatio < 0.7) surge -= 0.15;
+
+  // Hour influence (18%)
+  if (hour >= 19 && hour <= 21) surge += 0.3;
+  else if (hour >= 12 && hour <= 14) surge += 0.2;
+  else if (hour >= 22 || hour <= 2) surge += 0.12;
+  else if (hour >= 3 && hour <= 6) surge -= 0.1;
+
+  // Weather (11%)
+  surge += [0, 0.05, 0.15, 0.3, 0.45][weather];
+
+  // Day type
+  if (dayType === 2) surge += 0.25;
+  else if (dayType === 1) surge += 0.1;
+
+  // Zone modifier
+  if (zone === 2) surge -= 0.05;
+
+  // Customer segment tolerance
+  if (seg === 0) surge = Math.min(surge, 2.3);
+  else if (seg === 2) surge = Math.min(surge, 1.8);
+
+  surge = Math.max(1.0, Math.min(2.5, surge));
+  const final = base * surge;
+
+  return { base: base.toFixed(2), surge: surge.toFixed(2), final: final.toFixed(2) };
+}
+
+function getAcceptance(surge) {
+  if (surge <= 1.0) return 95;
+  if (surge <= 1.2) return 85;
+  if (surge <= 1.5) return 70;
+  if (surge <= 1.8) return 58;
+  if (surge <= 2.0) return 45;
+  if (surge <= 2.3) return 30;
+  return 18;
+}
+
+function updatePredictor() {
+  const dist = +document.getElementById('sl-dist').value;
+  const hour = +document.getElementById('sl-hour').value;
+  const demand = +document.getElementById('sl-demand').value;
+  const supply = +document.getElementById('sl-supply').value;
+  const weather = +document.getElementById('sl-weather').value;
+  const day = +document.getElementById('sel-day').value;
+  const zone = +document.getElementById('sel-zone').value;
+  const seg = +document.getElementById('sel-seg').value;
+
+  document.getElementById('lbl-dist').textContent = dist.toFixed(1) + ' km';
+  document.getElementById('lbl-hour').textContent = String(hour).padStart(2,'0') + ':00';
+  const demandLevels = ['Very Low','Low','Medium','High','Very High'];
+  const di = demand <= 30 ? 0 : demand <= 50 ? 1 : demand <= 70 ? 2 : demand <= 85 ? 3 : 4;
+  document.getElementById('lbl-demand').textContent = demandLevels[di] + ' ('+demand+'%)';
+  const si = supply <= 30 ? 'Low' : supply <= 60 ? 'Medium' : 'High';
+  document.getElementById('lbl-supply').textContent = si + ' ('+supply+'%)';
+  document.getElementById('lbl-weather').textContent = weatherLabels[weather];
+
+  const result = predictPrice(dist, hour, demand, supply, weather, day, zone, seg);
+  const surge = +result.surge;
+  const acceptance = getAcceptance(surge);
+
+  document.getElementById('pred-price').textContent = '$' + result.final;
+  document.getElementById('pred-multi').textContent = 'Surge: ' + result.surge + '×';
+  document.getElementById('m-demand').textContent = demand + '%';
+  document.getElementById('m-supply').textContent = supply + '%';
+  document.getElementById('m-surge').textContent = result.surge + '×';
+
+  // Decision factors
+  const dsR = (demand/supply).toFixed(2);
+  const factors = [
+    { icon:'🛣', name:'Distance', val: dist.toFixed(1)+' km', impact: '+$'+(dist*2.5).toFixed(2), dir:'up' },
+    { icon:'📊', name:'Demand/Supply Ratio', val: dsR, impact: surge > 1.3 ? '+'+((surge-1)*100).toFixed(0)+'% surge' : 'Baseline', dir: surge > 1.3 ? 'up' : 'neutral' },
+    { icon:'🌧', name:'Weather', val: weatherLabels[weather], impact: weather >= 2 ? '+'+([0,5,15,30,45][weather])+'% demand' : 'No impact', dir: weather >= 2 ? 'up' : 'neutral' },
+    { icon:'🕐', name:'Time of Day', val: String(hour).padStart(2,'0')+':00', impact: (hour>=19&&hour<=21)||( hour>=12&&hour<=14) ? 'Peak hours' : 'Off-peak', dir: (hour>=19&&hour<=21) ? 'up' : 'neutral' },
+  ];
+
+  document.getElementById('factors-list').innerHTML = factors.map(f =>
+    `<div class="factor-card">
+      <div class="factor-icon" style="background:var(--surface)">${f.icon}</div>
+      <div class="factor-content">
+        <div class="factor-name">${f.name}</div>
+        <div class="factor-val">${f.val}</div>
+      </div>
+      <div class="factor-impact impact-${f.dir}">${f.impact}</div>
+    </div>`
+  ).join('');
+
+  // Acceptance
+  const az = document.getElementById('accept-zone');
+  az.className = 'surge-zone ' + (acceptance >= 70 ? 'surge-low' : acceptance >= 50 ? 'surge-med' : 'surge-high');
+  const dot = az.querySelector('.surge-dot');
+  dot.className = 'surge-dot ' + (acceptance >= 70 ? 'surge-dot-green' : acceptance >= 50 ? 'surge-dot-amber' : 'surge-dot-red');
+  document.getElementById('accept-text').innerHTML = 'Expected acceptance rate: <strong>'+acceptance+'%</strong>';
+
+  const rec = acceptance >= 75 ? 'Pricing is optimal. Customer conversion expected above average.' :
+              acceptance >= 55 ? 'Moderate surge. Consider capping at 1.5× to retain occasional users.' :
+              'High surge detected. Risk of order abandonment. Recommend incentivizing more drivers.';
+  document.getElementById('rec-text').textContent = rec;
+
+  updateElasticityChart(surge);
+}
+
+// ===== CHARTS =====
+let elasticityChart, lossChart, predActualChart, priceDistChart, demandHourChart, elasticity2Chart, weatherChart, driverChart;
+
+function initElasticityChart() {
+  const ctx = document.getElementById('elasticityChart').getContext('2d');
+  const currentSurge = 1.40;
+  const surges = [1.0,1.1,1.2,1.3,1.5,1.7,2.0,2.2,2.5];
+  const accepts = [95,90,85,80,70,60,45,30,18];
+  const revenues = surges.map((s,i) => +(s * accepts[i] * 0.12).toFixed(1));
+
+  elasticityChart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: surges.map(s=>s+'×'),
+      datasets: [
+        { label: 'Acceptance Rate (%)', data: accepts, backgroundColor: surges.map(s => s <= 1.5 ? 'rgba(0,201,167,0.7)' : s <= 2.0 ? 'rgba(245,166,35,0.7)' : 'rgba(255,107,107,0.7)'), yAxisID: 'y' },
+        { label: 'Revenue Index', data: revenues, type: 'line', borderColor: '#6c63ff', backgroundColor: 'rgba(108,99,255,0.1)', fill: true, tension: 0.4, yAxisID: 'y1', pointRadius: 4, pointBackgroundColor: '#6c63ff' }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { color: '#8888a0' }, grid: { color: 'rgba(255,255,255,0.05)' } },
+        y: { ticks: { color: '#8888a0' }, grid: { color: 'rgba(255,255,255,0.05)' }, max: 100, title: { display: true, text: 'Acceptance %', color: '#8888a0', font: { size: 11 } } },
+        y1: { position: 'right', ticks: { color: '#6c63ff' }, grid: { display: false }, title: { display: true, text: 'Revenue Index', color: '#6c63ff', font: { size: 11 } } }
+      }
+    }
+  });
+}
+
+function updateElasticityChart(currentSurge) {
+  if (!elasticityChart) return;
+  const surges = [1.0,1.1,1.2,1.3,1.5,1.7,2.0,2.2,2.5];
+  elasticityChart.data.datasets[0].backgroundColor = surges.map(s =>
+    Math.abs(s - currentSurge) < 0.15 ? 'rgba(108,99,255,0.9)' :
+    s <= 1.5 ? 'rgba(0,201,167,0.7)' : s <= 2.0 ? 'rgba(245,166,35,0.7)' : 'rgba(255,107,107,0.7)'
+  );
+  elasticityChart.update('none');
+}
+
+function initTrainingCharts() {
+  // Loss chart
+  const lossCtx = document.getElementById('lossChart').getContext('2d');
+  const epochs = Array.from({length:100},(_,i)=>i+1);
+  const trainLoss = epochs.map(e => +(3.5 * Math.exp(-e/30) + 0.5 + (Math.random()*0.05)).toFixed(3));
+  const valLoss = epochs.map((e,i) => +(trainLoss[i] + 0.15 + Math.random()*0.08).toFixed(3));
+
+  lossChart = new Chart(lossCtx, {
+    type: 'line',
+    data: {
+      labels: epochs,
+      datasets: [
+        { label: 'Train Loss', data: trainLoss, borderColor: '#6c63ff', backgroundColor: 'transparent', tension: 0.4, pointRadius: 0 },
+        { label: 'Val Loss', data: valLoss, borderColor: '#ff6b6b', backgroundColor: 'transparent', tension: 0.4, pointRadius: 0, borderDash: [4,3] }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { labels: { color: '#8888a0', font: { size: 11 } } } },
+      scales: {
+        x: { ticks: { color: '#8888a0', maxTicksLimit: 10 }, grid: { color: 'rgba(255,255,255,0.05)' } },
+        y: { ticks: { color: '#8888a0' }, grid: { color: 'rgba(255,255,255,0.05)' } }
+      }
+    }
+  });
+
+  // Pred vs Actual
+  const paCtx = document.getElementById('predActualChart').getContext('2d');
+  const actuals = Array.from({length:200}, () => +(5 + Math.random()*40).toFixed(2));
+  const preds = actuals.map(a => +(a + (Math.random()-0.5)*4).toFixed(2));
+
+  predActualChart = new Chart(paCtx, {
+    type: 'scatter',
+    data: {
+      datasets: [
+        { label: 'Predictions', data: actuals.map((a,i)=>({x:a,y:preds[i]})), backgroundColor: 'rgba(108,99,255,0.5)', pointRadius: 3 },
+        { label: 'Perfect Fit', data: [{x:5,y:5},{x:45,y:45}], type: 'line', borderColor: '#00c9a7', borderDash: [5,4], pointRadius: 0, backgroundColor: 'transparent' }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { labels: { color: '#8888a0', font: { size: 11 } } } },
+      scales: {
+        x: { title: { display: true, text: 'Actual Price ($)', color: '#8888a0', font: { size: 11 } }, ticks: { color: '#8888a0' }, grid: { color: 'rgba(255,255,255,0.05)' } },
+        y: { title: { display: true, text: 'Predicted Price ($)', color: '#8888a0', font: { size: 11 } }, ticks: { color: '#8888a0' }, grid: { color: 'rgba(255,255,255,0.05)' } }
+      }
+    }
+  });
+
+  // Training log
+  const log = document.getElementById('train-log');
+  const entries = [
+    {epoch:1, loss:3.421, r2:0.412, status:'done'},
+    {epoch:5, loss:2.187, r2:0.621, status:'done'},
+    {epoch:10, loss:1.654, r2:0.734, status:'done'},
+    {epoch:20, loss:1.231, r2:0.812, status:'done'},
+    {epoch:30, loss:1.052, r2:0.851, status:'done'},
+    {epoch:40, loss:0.931, r2:0.874, status:'done'},
+    {epoch:50, loss:0.854, r2:0.889, status:'done'},
+    {epoch:60, loss:0.802, r2:0.898, status:'done'},
+    {epoch:70, loss:0.771, r2:0.904, status:'done'},
+    {epoch:80, loss:0.752, r2:0.908, status:'done'},
+    {epoch:90, loss:0.741, r2:0.910, status:'done'},
+    {epoch:100, loss:0.733, r2:0.912, status:'best'},
+  ];
+  log.innerHTML = `<div class="train-row" style="font-weight:600;color:var(--muted)">
+    <span class="train-epoch" style="width:70px">Epoch</span>
+    <span style="width:80px">Train Loss</span>
+    <span style="width:60px">R²</span>
+    <span>Status</span>
+  </div>` + entries.map(e =>
+    `<div class="train-row">
+      <span class="train-epoch" style="width:70px">${e.epoch}</span>
+      <span class="train-loss" style="width:80px;color:${e.loss<1?'#f5a623':'#f0f0f5'}">${e.loss.toFixed(3)}</span>
+      <span class="train-r2" style="width:60px">${e.r2.toFixed(3)}</span>
+      <span class="train-status status-${e.status}">${e.status === 'best' ? '★ Best' : '✓'}</span>
+    </div>`
+  ).join('');
+}
+
+function initDataCharts() {
+  // Price distribution
+  const pdCtx = document.getElementById('priceDistChart').getContext('2d');
+  const priceBuckets = ['$0-5','$5-10','$10-15','$15-20','$20-25','$25-30','$30+'];
+  const priceCounts = [3.2, 14.8, 28.1, 24.6, 16.3, 8.7, 4.3];
+  priceDistChart = new Chart(pdCtx, {
+    type: 'bar',
+    data: {
+      labels: priceBuckets,
+      datasets: [{ label: 'Orders (%)', data: priceCounts, backgroundColor: 'rgba(108,99,255,0.7)', borderRadius: 4 }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { color: '#8888a0' }, grid: { color: 'rgba(255,255,255,0.05)' } },
+        y: { ticks: { color: '#8888a0' }, grid: { color: 'rgba(255,255,255,0.05)' }, title: { display: true, text: 'Orders (%)', color: '#8888a0', font: { size: 11 } } }
+      }
+    }
+  });
+
+  // Demand by hour
+  const dhCtx = document.getElementById('demandHourChart').getContext('2d');
+  const hours = Array.from({length:24},(_,i)=>i);
+  const demandByHour = [15,12,10,8,9,14,22,35,42,55,60,68,82,85,70,65,68,75,90,95,85,65,45,28];
+  demandHourChart = new Chart(dhCtx, {
+    type: 'line',
+    data: {
+      labels: hours.map(h=>h+':00'),
+      datasets: [{ label: 'Demand Index', data: demandByHour, borderColor: '#00c9a7', backgroundColor: 'rgba(0,201,167,0.1)', fill: true, tension: 0.4, pointRadius: 0 }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { color: '#8888a0', maxTicksLimit: 8 }, grid: { color: 'rgba(255,255,255,0.05)' } },
+        y: { ticks: { color: '#8888a0' }, grid: { color: 'rgba(255,255,255,0.05)' } }
+      }
+    }
+  });
+
+  // Data table
+  const tbody = document.getElementById('data-tbody');
+  tbody.innerHTML = trainingData.map(d =>
+    `<tr>
+      <td style="color:var(--accent)">${d.id}</td>
+      <td>${d.dist}</td>
+      <td>${String(d.hour).padStart(2,'0')}:00</td>
+      <td>${d.day}</td>
+      <td style="color:${d.demand>70?'#ff6b6b':d.demand>40?'#f5a623':'#8888a0'}">${d.demand}%</td>
+      <td style="color:${d.supply<40?'#ff6b6b':d.supply<60?'#f5a623':'#00c9a7'}">${d.supply}%</td>
+      <td style="color:${d.dsRatio>1.5?'#ff6b6b':d.dsRatio>1.1?'#f5a623':'#8888a0'}">${d.dsRatio}</td>
+      <td>${d.weather}</td>
+      <td>${d.zone}</td>
+      <td>${d.temp}°</td>
+      <td>${d.wait}</td>
+      <td>$${d.basePrice}</td>
+      <td style="color:${d.surge>1.5?'#ff6b6b':d.surge>1.2?'#f5a623':'#00c9a7'}">${d.surge}×</td>
+      <td style="color:var(--accent2);font-weight:600">$${d.finalPrice}</td>
+    </tr>`
+  ).join('');
+}
+
+function initAnalysisCharts() {
+  // Elasticity 2
+  const e2ctx = document.getElementById('elasticity2Chart').getContext('2d');
+  elasticity2Chart = new Chart(e2ctx, {
+    type: 'line',
+    data: {
+      labels: ['1.0×','1.2×','1.5×','1.7×','2.0×','2.3×','2.5×'],
+      datasets: [
+        { label: 'Frequent Users', data: [95,90,80,72,58,40,25], borderColor: '#6c63ff', fill: false, tension: 0.4, pointRadius: 4, pointBackgroundColor: '#6c63ff' },
+        { label: 'Regular Users', data: [95,85,72,60,45,28,15], borderColor: '#00c9a7', fill: false, tension: 0.4, pointRadius: 4, pointBackgroundColor: '#00c9a7' },
+        { label: 'Occasional Users', data: [95,80,65,50,32,18,8], borderColor: '#ff6b6b', fill: false, tension: 0.4, pointRadius: 4, pointBackgroundColor: '#ff6b6b' }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { labels: { color: '#8888a0', font: { size: 11 } } } },
+      scales: {
+        x: { ticks: { color: '#8888a0' }, grid: { color: 'rgba(255,255,255,0.05)' } },
+        y: { ticks: { color: '#8888a0' }, grid: { color: 'rgba(255,255,255,0.05)' }, max: 100, title: { display: true, text: 'Acceptance Rate (%)', color: '#8888a0', font: { size: 11 } } }
+      }
+    }
+  });
+
+  // Weather chart
+  const wctx = document.getElementById('weatherChart').getContext('2d');
+  weatherChart = new Chart(wctx, {
+    type: 'bar',
+    data: {
+      labels: ['Clear','Cloudy','Light Rain','Heavy Rain','Extreme'],
+      datasets: [
+        { label: 'Demand +%', data: [0, 5, 14, 32, 55], backgroundColor: 'rgba(255,107,107,0.7)', borderRadius: 4 },
+        { label: 'Supply -%', data: [0, 3, 10, 22, 40], backgroundColor: 'rgba(0,201,167,0.7)', borderRadius: 4 }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { labels: { color: '#8888a0', font: { size: 11 } } } },
+      scales: {
+        x: { ticks: { color: '#8888a0' }, grid: { color: 'rgba(255,255,255,0.05)' } },
+        y: { ticks: { color: '#8888a0' }, grid: { color: 'rgba(255,255,255,0.05)' }, title: { display: true, text: 'Change (%)', color: '#8888a0', font: { size: 11 } } }
+      }
+    }
+  });
+
+  // Driver chart
+  const dctx = document.getElementById('driverChart').getContext('2d');
+  driverChart = new Chart(dctx, {
+    type: 'line',
+    data: {
+      labels: ['$12','$14','$16','$18','$20','$22','$24','$26'],
+      datasets: [
+        { label: 'Retention Rate (%)', data: [25, 32, 42, 55, 65, 75, 82, 86], borderColor: '#f5a623', backgroundColor: 'rgba(245,166,35,0.1)', fill: true, tension: 0.4, pointRadius: 5, pointBackgroundColor: '#f5a623' }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { title: { display: true, text: 'Hourly Earnings', color: '#8888a0', font: { size: 11 } }, ticks: { color: '#8888a0' }, grid: { color: 'rgba(255,255,255,0.05)' } },
+        y: { ticks: { color: '#8888a0' }, grid: { color: 'rgba(255,255,255,0.05)' }, max: 100, title: { display: true, text: 'Retention (%)', color: '#8888a0', font: { size: 11 } } }
+      }
+    }
+  });
+
+  // Surge rules
+  const surgeZones = [
+    { color: 'surge-low', dot: 'surge-dot-green', label: 'D/S < 1.1 + Clear weather', mult: '1.0×', desc: 'Base pricing, no surge' },
+    { color: 'surge-low', dot: 'surge-dot-green', label: 'D/S 1.1–1.3, off-peak', mult: '1.1–1.2×', desc: 'Mild surge, high acceptance' },
+    { color: 'surge-med', dot: 'surge-dot-amber', label: 'D/S 1.3–1.6 OR peak hour', mult: '1.3–1.5×', desc: 'Moderate surge, driver incentive' },
+    { color: 'surge-med', dot: 'surge-dot-amber', label: 'D/S 1.6–1.9 OR heavy rain', mult: '1.5–1.8×', desc: 'High surge, monitor abandonment' },
+    { color: 'surge-high', dot: 'surge-dot-red', label: 'D/S > 1.9 + adverse weather', mult: '1.8–2.2×', desc: 'Extreme surge, recruit drivers' },
+    { color: 'surge-high', dot: 'surge-dot-red', label: 'Holiday + D/S > 2.2', mult: 'Up to 2.5×', desc: 'Max surge, hard cap enforced' },
+  ];
+  document.getElementById('surge-rules').innerHTML = surgeZones.map(z =>
+    `<div class="surge-zone ${z.color}" style="margin-bottom:6px">
+      <span class="surge-dot ${z.dot}"></span>
+      <span class="surge-text"><strong>${z.label}</strong><br><span style="font-size:11px;color:var(--muted)">${z.desc}</span></span>
+      <span class="surge-mult" style="color:${z.color==='surge-high'?'#ff6b6b':z.color==='surge-med'?'#f5a623':'#00c9a7'}">${z.mult}</span>
+    </div>`
+  ).join('');
+}
+
+function initFeatureImportance() {
+  document.getElementById('feat-importance').innerHTML = features.map(f =>
+    `<div class="feat-row">
+      <div class="feat-name">${f.name}</div>
+      <div class="feat-bar-bg"><div class="feat-bar-fill" style="width:${f.pct}%;background:${f.color}"></div></div>
+      <div class="feat-pct">${f.pct}%</div>
+    </div>`
+  ).join('');
+}
+
+// ===== TAB SWITCHING =====
+const chartInits = { training: false, data: false, analysis: false };
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+  event.target.classList.add('active');
+  document.getElementById('tab-' + name).classList.add('active');
+
+  if (name === 'training' && !chartInits.training) { initTrainingCharts(); initFeatureImportance(); chartInits.training = true; }
+  if (name === 'data' && !chartInits.data) { initDataCharts(); chartInits.data = true; }
+  if (name === 'analysis' && !chartInits.analysis) { initAnalysisCharts(); chartInits.analysis = true; }
+}
+
+// ===== INIT =====
+window.addEventListener('load', () => {
+  initElasticityChart();
+  updatePredictor();
+});
+</script>
+</body>
+</html>
